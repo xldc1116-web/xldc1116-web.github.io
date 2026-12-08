@@ -220,6 +220,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
       <li>小题号（如 <code>(1)</code> <code>①</code>）不修改</li>
       <li>分类标题（如 <code>一、选择题</code>）不修改</li>
       <li>标签内题号（【答案】【难度】【来源】等）不修改</li>
+      <li>已有【答案】【详解】【解析】等标签的段落不加【题干】，标签原样保留</li>
       <li>材料题无大题号时，在材料前添加【题干】</li>
       <li>输出为新文档，原文件不受影响</li>
     </ul>
@@ -558,6 +559,9 @@ function loadExample() {
 //  文档题号转【题干】
 // ===================================================================
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const TAG_AT_START = /^【[^】]{1,12}】/;
+// 段落已带标签（如【答案】【详解】）时不再加【题干】，题号前缀之后紧跟标签的也算
+function hasOwnTag(t) { return TAG_AT_START.test(t) || TAG_AT_START.test(t.replace(/^\d+[．.、]/, '').trim()); }
 let loadedFiles = [];
 
 const uploadArea = document.getElementById('uploadArea');
@@ -629,6 +633,8 @@ function replacePrefixInPara(pElem, prefixLen) {
 }
 
 function addTagToPara(pElem) {
+  const txt = getParaText(pElem).trim();
+  if (hasOwnTag(txt)) return false;
   const runs = pElem.getElementsByTagNameNS(W_NS, 'r');
   if (runs.length > 0) {
     const ts = runs[0].getElementsByTagNameNS(W_NS, 't');
@@ -680,7 +686,7 @@ function processDocxXml(xmlStr) {
       if (isQNum(tj)) {
         if (isMat) continue;
         if (skipTable && isInTable(pArr[j])) break;
-        if (!tagged.has(j)) {
+        if (!tagged.has(j) && !hasOwnTag(tj)) {
           const prefix = getPrefix(tj);
           if (prefix && replacePrefixInPara(pArr[j], prefix.length)) { tagged.add(j); replaced++; logs.push({ type: 'ok', msg: '段落' + j + ': "' + tj.substring(0, 30) + '..." → 【题干】' }); }
         }
@@ -695,7 +701,7 @@ function processDocxXml(xmlStr) {
 
   for (let i = 0; i < n; i++) {
     const t = texts[i];
-    if (!isQNum(t) || tagged.has(i)) continue;
+    if (!isQNum(t) || tagged.has(i) || hasOwnTag(t)) continue;
     if (skipTable && isInTable(pArr[i])) continue;
     for (let j = i + 1; j < Math.min(i + 10, n); j++) {
       const tj = texts[j];
@@ -728,7 +734,7 @@ function processDocxXml(xmlStr) {
       if (isQNum(tj)) {
         if (isMat) continue;
         if (skipTable && isInTable(pArr[j])) { groupHasTag = true; break; }
-        if (!tagged.has(j)) {
+        if (!tagged.has(j) && !hasOwnTag(tj)) {
           const prefix = getPrefix(tj);
           if (prefix && replacePrefixInPara(pArr[j], prefix.length)) { tagged.add(j); replaced++; logs.push({ type: 'ok', msg: '段落' + j + ': "' + tj.substring(0, 30) + '..." → 【题干】(Pass3)' }); }
         }
