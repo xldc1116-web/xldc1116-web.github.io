@@ -406,6 +406,12 @@ function convert() {
     return body ? '$' + body + '$' : '';
   });
 
+  // $$...$$ 统一降为 $...$，避免后面出现相邻的 $$
+  input = input.replace(/\$\$([\s\S]+?)\$\$/g, (m, p1) => {
+    const body = p1.trim();
+    return body ? '$' + body + '$' : m;
+  });
+
   let groupCount = 0;
   const outputLines = [];
   const lines = input.split('\n');
@@ -503,13 +509,9 @@ function convert() {
     outputLines.push(outLine);
   }
 
-  const output = outputLines.join('\n\n');
-  // Add space between adjacent $...$ groups
-  let finalOutput = output.replace(/\$\$ /g, '$ $ ').replace(/\$([^$])\$/g, function(match, p1) {
-    return match;
-  });
-  // Simple approach: add space between consecutive $...$ pairs
-  finalOutput = finalOutput.replace(/(\$[^$]+\$)(\$[^$]+\$)/g, '$1 $2');
+  let finalOutput = outputLines.join('\n\n');
+  // 相邻两组 $...$ 之间补一个空格，避免出现 $$（会被当成行间公式）
+  finalOutput = finalOutput.replace(/\$\$/g, '$ $');
   // Convert % to \% for LaTeX (but not already escaped \%)
   finalOutput = finalOutput.replace(/(?<!\\)%/g, '\\%');
   // Convert ~ to \sim for LaTeX
