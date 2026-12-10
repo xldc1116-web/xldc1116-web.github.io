@@ -184,7 +184,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
       <span class="label">输入：</span>比如H₂S、CH₄ 热解重整制 H₂ 过程中的主要反应为2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂。下列有关说法正确的是<br>
       <span class="label">输出：</span>比如$H₂S$、$CH₄$ 热解重整制 $H₂$ 过程中的主要反应为$2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂$。下列有关说法正确的是
     </div>
-    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换。</p>
+    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换。输出时每行之间固定空一行（原文中的空行会合并，不会叠成两行及以上空行）。</p>
   </div>
 
   <div class="panel">
@@ -506,7 +506,8 @@ function convert() {
     }
 
     if (inMath) { buf = buf.trim(); if (buf) { outLine += '$' + buf + '$'; groupCount++; } }
-    outputLines.push(outLine);
+    // 空行跳过：输出统一用 join('\n\n') 分隔，保证每行之间只空一行，不会因为原文空行叠加成多行
+    if (outLine.trim()) outputLines.push(outLine);
   }
 
   let finalOutput = outputLines.join('\n\n');
