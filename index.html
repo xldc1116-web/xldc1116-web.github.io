@@ -220,6 +220,8 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
       <li>小题号（如 <code>(1)</code> <code>①</code>）不修改</li>
       <li>分类标题（如 <code>一、选择题</code>）不修改</li>
       <li>标签内题号（【答案】【难度】【来源】等）不修改</li>
+      <li>标签块内的内容不修改：夹在【答案】和【难度】【来源】【知识点】之间、或【分析】里面的段落，即使以 <code>66.</code> <code>2．</code> 开头也不替换成【题干】</li>
+      <li>答案清单（一段里出现两处以上题号，如 <code>66. increasingly 67. which …</code>）不当作题干</li>
       <li>已有【答案】【详解】【解析】等标签的段落不加【题干】，标签原样保留</li>
       <li>材料题无大题号时，在材料前添加【题干】</li>
       <li>输出为新文档，原文件不受影响</li>
@@ -678,6 +680,35 @@ function processDocxXml(xmlStr) {
   const isOpt = t => /^[A-Da-d][．.、\s]/.test(t);
   const isQNum = t => /^\d+[．.、]/.test(t);
   const getPrefix = t => { const m = t.match(/^(\d+[．.、])/); return m ? m[1] : null; };
+  // 一段里出现两处以上“66.”这类题号 → 答案清单（英语语法填空/完形的答案行），不是题干
+  const isAnswerList = t => (t.match(/\d{1,3}[．.、](?!\d)/g) || []).length >= 2;
+  // 标签块内容区：被【答案】【详解】等标签夹在中间、又紧邻【难度】【来源】等元信息标签的段落，
+  // 属于该题的答案/解析内容（如“66. increasingly 67. which …”），不当作题干、不替换【题干】
+  const CONTENT_TAG = /^【(答案|详解|解析|分析|点睛|难度|来源|知识点|点评|解答)】/;
+  const ABOVE_BLOCK_TAG = /^【(答案|详解|解析|分析|点睛|点评|解答)】/;
+  const BELOW_BLOCK_TAG = /^【(详解|解析|分析|点睛|难度|来源|知识点|点评|解答)】/;
+  const bareOf = t => t.replace(/^\d+[．.、]/, '').trim();
+  const startsWithTag = t => /^【[^】]{1,12}】/.test(t) || /^【[^】]{1,12}】/.test(bareOf(t));
+  const belowMeta = new Array(n).fill(false);
+  {
+    let next = false;
+    for (let i = n - 1; i >= 0; i--) {
+      const t = texts[i];
+      belowMeta[i] = next;
+      if (!t) continue;
+      if (startsWithTag(t)) next = BELOW_BLOCK_TAG.test(t) || BELOW_BLOCK_TAG.test(bareOf(t));
+    }
+  }
+  const inTagBlock = new Array(n).fill(false);
+  {
+    let above = false;
+    for (let i = 0; i < n; i++) {
+      const t = texts[i];
+      if (!t) continue;
+      inTagBlock[i] = (CONTENT_TAG.test(t) || CONTENT_TAG.test(bareOf(t))) || (above && belowMeta[i]);
+      if (startsWithTag(t)) above = ABOVE_BLOCK_TAG.test(t) || ABOVE_BLOCK_TAG.test(bareOf(t));
+    }
+  }
 
   function isMaterialGroup(ansIdx) {
     const m = texts[ansIdx].match(/【答案】(.+)/);
@@ -696,7 +727,7 @@ function processDocxXml(xmlStr) {
       if (isQNum(tj)) {
         if (isMat) continue;
         if (skipTable && isInTable(pArr[j])) break;
-        if (!tagged.has(j) && !hasOwnTag(tj)) {
+        if (!inTagBlock[j] && !isAnswerList(tj) && !tagged.has(j) && !hasOwnTag(tj)) {
           const prefix = getPrefix(tj);
           if (prefix && replacePrefixInPara(pArr[j], prefix.length)) { tagged.add(j); replaced++; logs.push({ type: 'ok', msg: '段落' + j + ': "' + tj.substring(0, 30) + '..." → 【题干】' }); }
         }
@@ -712,6 +743,7 @@ function processDocxXml(xmlStr) {
   for (let i = 0; i < n; i++) {
     const t = texts[i];
     if (!isQNum(t) || tagged.has(i) || hasOwnTag(t)) continue;
+    if (inTagBlock[i] || isAnswerList(t)) continue;
     if (skipTable && isInTable(pArr[i])) continue;
     for (let j = i + 1; j < Math.min(i + 10, n); j++) {
       const tj = texts[j];
@@ -744,7 +776,7 @@ function processDocxXml(xmlStr) {
       if (isQNum(tj)) {
         if (isMat) continue;
         if (skipTable && isInTable(pArr[j])) { groupHasTag = true; break; }
-        if (!tagged.has(j) && !hasOwnTag(tj)) {
+        if (!inTagBlock[j] && !isAnswerList(tj) && !tagged.has(j) && !hasOwnTag(tj)) {
           const prefix = getPrefix(tj);
           if (prefix && replacePrefixInPara(pArr[j], prefix.length)) { tagged.add(j); replaced++; logs.push({ type: 'ok', msg: '段落' + j + ': "' + tj.substring(0, 30) + '..." → 【题干】(Pass3)' }); }
         }
@@ -770,7 +802,7 @@ function processDocxXml(xmlStr) {
       if (/(完成小?题|回答下列问题|请根据|阅读.*回答)/.test(tj)) { if (materialIdx === null) materialIdx = j; continue; }
       if (materialIdx === null) materialIdx = j;
     }
-    if (!groupHasTag && materialIdx !== null && !tagged.has(materialIdx)) {
+    if (!groupHasTag && materialIdx !== null && !tagged.has(materialIdx) && !inTagBlock[materialIdx]) {
       if (!(skipTable && isInTable(pArr[materialIdx]))) {
         if (addTagToPara(pArr[materialIdx])) { tagged.add(materialIdx); replaced++; logs.push({ type: 'warn', msg: '段落' + materialIdx + ': 材料题添加【题干】' }); }
       }
