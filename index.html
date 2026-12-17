@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LaTeX 工具集</title>
+<meta name="x-build" content="2026-12-17T16:47:32">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
@@ -1094,6 +1098,39 @@ function kcSwitchTab(btn, panelId) {
   section.querySelectorAll('.kc-tab-panel').forEach(d => d.classList.add('hidden'));
   document.getElementById(panelId).classList.remove('hidden');
 }
+</script>
+<script>
+// ===== 自动获取更新：网页发布新版本后自动刷新 =====
+(function () {
+  if (!/^https?:/.test(location.protocol)) return;
+  var localMeta = document.querySelector('meta[name="x-build"]');
+  var version = localMeta ? localMeta.content : '';
+  if (!version) return;
+  var checking = false;
+
+  function checkForUpdate() {
+    if (checking) return;
+    checking = true;
+    var u = new URL(location.href);
+    u.searchParams.set('_v', String(Date.now()));
+    fetch(u.toString(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.text() : '';
+    }).then(function (html) {
+      checking = false;
+      var m = /<meta\s+name=["']x-build["']\s+content=["']([^"']+)["']/i.exec(html || '');
+      if (m && m[1] && m[1] !== version) {
+        // 发现新版本：带缓存破坏参数跳转，避免再次命中旧缓存
+        location.replace(u.toString());
+      }
+    }).catch(function () { checking = false; });
+  }
+
+  setInterval(checkForUpdate, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkForUpdate();
+  });
+  window.addEventListener('focus', checkForUpdate);
+})();
 </script>
 </body>
 </html>
