@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LaTeX 工具集</title>
-<meta name="x-build" content="2026-12-17T16:47:32">
+<meta name="x-build" content="2026-12-17T16:58:22">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -38,6 +38,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC'
 .panel h3 { font-size: 15px; margin-bottom: 12px; color: #555; }
 textarea { width: 100%; min-height: 150px; padding: 12px; border: 1px solid #d9d9d9; border-radius: 8px; font-size: 14px; font-family: 'Consolas', 'Courier New', monospace; resize: vertical; line-height: 1.6; }
 textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.2); }
+.rich-input { width: 100%; min-height: 150px; max-height: 480px; overflow-y: auto; padding: 12px; border: 1px solid #d9d9d9; border-radius: 8px; font-size: 14px; font-family: 'Consolas', 'Courier New', monospace; line-height: 1.6; background: #fff; white-space: pre-wrap; word-break: break-word; }
+.rich-input:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgba(102,126,234,0.2); }
+.rich-input:empty:before { content: attr(data-placeholder); color: #aaa; }
+.rich-input img { max-width: 100%; max-height: 140px; vertical-align: middle; border: 1px solid #eee; border-radius: 4px; }
 .btn-row { display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap; align-items: center; }
 .btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
 .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
@@ -177,7 +181,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
 <div class="container tab-content active" id="tab-text2latex">
   <div class="panel">
     <h3> 输入文本</h3>
-    <textarea id="inputText" placeholder="在此粘贴文本..."></textarea>
+    <div id="inputText" class="rich-input" contenteditable="true" data-placeholder="在此粘贴文本或图片..."></div>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="convert()">🔄 转换</button>
       <button class="btn btn-secondary" onclick="clearAll()">️ 清空</button>
@@ -188,7 +192,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
       <span class="label">输入：</span>比如H₂S、CH₄ 热解重整制 H₂ 过程中的主要反应为2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂。下列有关说法正确的是<br>
       <span class="label">输出：</span>比如$H₂S$、$CH₄$ 热解重整制 $H₂$ 过程中的主要反应为$2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂$。下列有关说法正确的是
     </div>
-    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换；<code>&lt;p&gt;...&lt;/p&gt;</code> 会去掉 p 标签只保留内容（多个 p 段之间换行）。输出时原文已有的空行按原数量保留，不再额外加；原文相邻两行之间没有空行的，各补一个空行。</p>
+    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换；图片可直接粘贴进输入框，<code>&lt;img&gt;</code> 标签原样保留，不参与 LaTeX 转换；<code>&lt;p&gt;...&lt;/p&gt;</code> 会去掉 p 标签只保留内容（多个 p 段之间换行）。输出时原文已有的空行按原数量保留，不再额外加；原文相邻两行之间没有空行的，各补一个空行。</p>
   </div>
 
   <div class="panel">
@@ -387,11 +391,72 @@ function extractNoConvertTags(text) {
     openRe.lastIndex = end;
   }
   out += text.slice(lastIndex);
+  // <img> 图片标签原样保留，不参与 LaTeX 转换
+  out = out.replace(/<img\b[^>]*>/gi, (tag) => {
+    const ph = `__TAG_PH_${store.length}__`;
+    store.push({ ph, node: tag });
+    return ph;
+  });
   return { text: out, store };
 }
 
+// 读取富文本输入框内容：文本按行拼接，图片还原为 <img src="..."> 标签
+function getInputText() {
+  const root = document.getElementById('inputText');
+  let out = '';
+  (function walk(node) {
+    if (node.nodeType === 3) { out += node.nodeValue; return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.tagName;
+    if (tag === 'IMG') {
+      out += '<img src="' + (node.getAttribute('src') || '') + '">';
+      return;
+    }
+    if (tag === 'BR') { out += '\n'; return; }
+    if (tag === 'DIV' || tag === 'P' || tag === 'LI') {
+      if (out && !out.endsWith('\n')) out += '\n';
+      for (const c of node.childNodes) walk(c);
+      out += '\n';
+      return;
+    }
+    for (const c of node.childNodes) walk(c);
+  })(root);
+  return out.replace(/\u00a0/g, ' ').replace(/\n+$/, '');
+}
+
+function setInputText(text) {
+  document.getElementById('inputText').textContent = text;
+}
+
+// 粘贴截图（剪贴板里的图片文件）直接插入为 <img>，图片原样保留
+document.getElementById('inputText').addEventListener('paste', function (e) {
+  const files = e.clipboardData && e.clipboardData.files;
+  const img = files && Array.from(files).find(f => /^image\//.test(f.type));
+  if (!img) return;
+  e.preventDefault();
+  const reader = new FileReader();
+  reader.onload = function () {
+    const el = document.createElement('img');
+    el.src = reader.result;
+    const root = document.getElementById('inputText');
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && root.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(el);
+      range.setStartAfter(el);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      root.appendChild(el);
+    }
+  };
+  reader.readAsDataURL(img);
+});
+
 function convert() {
-  let input = document.getElementById('inputText').value;
+  let input = getInputText();
   input = input.replace(/&nbsp;/g, '');
   if (!input.trim()) {
     document.getElementById('output').textContent = '';
@@ -557,7 +622,7 @@ function copyResult() {
 }
 
 function clearAll() {
-  document.getElementById('inputText').value = '';
+  document.getElementById('inputText').innerHTML = '';
   document.getElementById('output').textContent = '';
   updateStats('', 0);
   document.getElementById('copyMsg').textContent = '';
@@ -566,12 +631,12 @@ function clearAll() {
 async function pasteFromClipboard() {
   try {
     const text = await navigator.clipboard.readText();
-    document.getElementById('inputText').value = text;
+    setInputText(text);
   } catch (e) { alert('无法访问剪贴板，请手动粘贴'); }
 }
 
 function loadExample() {
-  document.getElementById('inputText').value = '比如H₂S、CH₄ 热解重整制 H₂ 过程中的主要反应为2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂。下列有关说法正确的是';
+  setInputText('比如H₂S、CH₄ 热解重整制 H₂ 过程中的主要反应为2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂。下列有关说法正确的是');
   convert();
 }
 
