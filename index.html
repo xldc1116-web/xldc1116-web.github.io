@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LaTeX 工具集</title>
-<meta name="x-build" content="2026-12-17T16:58:22">
+<meta name="x-build" content="2026-12-17T17:01:27">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -54,6 +54,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
 .btn-green { background: linear-gradient(135deg, #11998e, #38ef7d); color: white; }
 .btn-green:hover { opacity: 0.9; transform: translateY(-1px); }
 .output-area { background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; line-height: 1.8; min-height: 80px; }
+.output-area img { max-width: 100%; max-height: 200px; display: inline-block; vertical-align: middle; background: #fff; padding: 2px; border-radius: 4px; }
 .stats { display: flex; gap: 24px; margin-top: 12px; font-size: 13px; color: #999; }
 .stats span { background: #f5f5f5; padding: 4px 12px; border-radius: 12px; }
 .copy-msg { color: #52c41a; font-size: 13px; margin-left: 8px; }
@@ -192,7 +193,7 @@ textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 2px rgb
       <span class="label">输入：</span>比如H₂S、CH₄ 热解重整制 H₂ 过程中的主要反应为2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂。下列有关说法正确的是<br>
       <span class="label">输出：</span>比如$H₂S$、$CH₄$ 热解重整制 $H₂$ 过程中的主要反应为$2H₂S = 2H₂ + S₂ → 2H₂S + CH₄ = CS₂ + 4H₂$。下列有关说法正确的是
     </div>
-    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换；图片可直接粘贴进输入框，<code>&lt;img&gt;</code> 标签原样保留，不参与 LaTeX 转换；<code>&lt;p&gt;...&lt;/p&gt;</code> 会去掉 p 标签只保留内容（多个 p 段之间换行）。输出时原文已有的空行按原数量保留，不再额外加；原文相邻两行之间没有空行的，各补一个空行。</p>
+    <p style="font-size:13px;color:#666;margin:10px 0 0">规则：普通中文会把公式断开；若中文处在公式内部（如 <code>V(溶液)</code>、<code>H₂O(液)</code>），则保持在同一对 <code>$...$</code> 内，不再单独加 <code>$</code>。<code>\(...\)</code> 与 <code>\[...\]</code> 会统一转换为 <code>$...$</code>（如 <code>\(a_2\)</code> → <code>$a_2$</code>）。<code>&lt;div class="quizPutTag"&gt;...&lt;/div&gt;</code> 标签及其内部内容原样保留，不做转换；图片可直接粘贴进输入框，<code>&lt;img&gt;</code> 标签原样保留，不参与 LaTeX 转换，转换结果里图片仍显示为图片，复制结果时会连同图片一起复制；<code>&lt;p&gt;...&lt;/p&gt;</code> 会去掉 p 标签只保留内容（多个 p 段之间换行）。输出时原文已有的空行按原数量保留，不再额外加；原文相邻两行之间没有空行的，各补一个空行。</p>
   </div>
 
   <div class="panel">
@@ -601,8 +602,58 @@ function convert() {
   finalOutput = finalOutput.replace(/(?<!\\)~/g, '\\sim ');
   // 还原 <div class="quizPutTag"> 等不转换的标签（不参与 % 、~ 等处理）
   for (const t of noConvert.store) finalOutput = finalOutput.split(t.ph).join(t.node);
-  document.getElementById('output').textContent = finalOutput;
+  renderOutput(finalOutput);
   updateStats(finalOutput, groupCount);
+}
+
+let lastOutputText = '';
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// 输出区：<img> 标签渲染成真实图片，其余文本按原样显示
+function renderOutput(text) {
+  lastOutputText = text;
+  const box = document.getElementById('output');
+  box.innerHTML = '';
+  const imgRe = /<img\b[^>]*\bsrc="([^"]+)"[^>]*>/gi;
+  let last = 0, m;
+  while ((m = imgRe.exec(text)) !== null) {
+    if (m.index > last) box.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const img = document.createElement('img');
+    img.src = m[1];
+    img.alt = '图片';
+    box.appendChild(img);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) box.appendChild(document.createTextNode(text.slice(last)));
+}
+
+// 组装带图片的 HTML，供剪贴板 text/html 使用
+function buildOutputHtml() {
+  const parts = lastOutputText.split(/(<img\b[^>]*\bsrc="[^"]+"[^>]*>)/gi);
+  return parts.map(part => {
+    const m = /^<img\b[^>]*\bsrc="([^"]+)"[^>]*>$/i.exec(part);
+    if (m) return '<img src="' + m[1] + '">';
+    return escapeHtml(part).replace(/\n/g, '<br>');
+  }).join('');
+}
+
+// 把图片（任意格式 dataURL）转成 PNG Blob，写剪贴板 image/png 用
+function dataUrlToPngBlob(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      c.toBlob(b => resolve(b), 'image/png');
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
 
 function updateStats(text, groups) {
@@ -612,18 +663,41 @@ function updateStats(text, groups) {
   document.getElementById('statLines').textContent = '行数: ' + lines;
 }
 
-function copyResult() {
-  const text = document.getElementById('output').textContent;
-  if (!text) { document.getElementById('copyMsg').textContent = '没有内容可复制'; return; }
-  navigator.clipboard.writeText(text).then(() => {
-    document.getElementById('copyMsg').textContent = '✓ 已复制！';
-    setTimeout(() => document.getElementById('copyMsg').textContent = '', 2000);
-  }).catch(() => { document.getElementById('copyMsg').textContent = '复制失败，请手动复制'; });
+async function copyResult() {
+  const msg = document.getElementById('copyMsg');
+  const box = document.getElementById('output');
+  if (!lastOutputText) { msg.textContent = '没有内容可复制'; return; }
+  const imgs = box.querySelectorAll('img');
+  const plain = lastOutputText;
+
+  if (imgs.length && navigator.clipboard && window.ClipboardItem) {
+    try {
+      const items = {
+        'text/html': new Blob([buildOutputHtml()], { type: 'text/html' }),
+        'text/plain': new Blob([plain], { type: 'text/plain' })
+      };
+      // 单张图片再附一份 image/png，粘贴到文档/编辑器就是图片
+      if (imgs.length === 1) {
+        const png = await dataUrlToPngBlob(imgs[0].src);
+        if (png) items['image/png'] = png;
+      }
+      await navigator.clipboard.write([new ClipboardItem(items)]);
+      msg.textContent = '✓ 已复制（含图片）！';
+      setTimeout(() => msg.textContent = '', 2000);
+      return;
+    } catch (e) { /* 回退到纯文本复制 */ }
+  }
+
+  navigator.clipboard.writeText(plain).then(() => {
+    msg.textContent = '✓ 已复制！';
+    setTimeout(() => msg.textContent = '', 2000);
+  }).catch(() => { msg.textContent = '复制失败，请手动复制'; });
 }
 
 function clearAll() {
   document.getElementById('inputText').innerHTML = '';
-  document.getElementById('output').textContent = '';
+  document.getElementById('output').innerHTML = '';
+  lastOutputText = '';
   updateStats('', 0);
   document.getElementById('copyMsg').textContent = '';
 }
