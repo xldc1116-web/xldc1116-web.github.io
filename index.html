@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LaTeX 工具集</title>
-<meta name="x-build" content="2026-12-18T17:28:17">
+<meta name="x-build" content="2026-12-24T17:09:15">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -619,6 +619,8 @@ function convert() {
   finalOutput = finalOutput.replace(/(?<!\\)%/g, '\\%');
   // Convert ~ to \sim for LaTeX
   finalOutput = finalOutput.replace(/(?<!\\)~/g, '\\sim ');
+  // 题库不允许 \boldsymbol，转换时直接删掉该命令（\boldsymbol{m} → {m}）
+  finalOutput = finalOutput.replace(/\\boldsymbol\s*/g, '');
   // 还原 <div class="quizPutTag"> 等不转换的标签（不参与 % 、~ 等处理）
   for (const t of noConvert.store) finalOutput = finalOutput.split(t.ph).join(t.node);
   renderOutput(finalOutput);
